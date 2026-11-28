@@ -19,6 +19,14 @@ const PANEL = { width: 640, top: 150, line: 34, bottom: 76 };
 const HEART_SIZE = 22;
 const HEART_GAP = 8;
 
+// The two characters have names, and the screens use them: the turkey is
+// Gravy, the farmer is Amos Grubb. His taunts rotate while he is on the
+// turkey's tail; his searching lines are slower and less sure of themselves.
+const TURKEY_NAME = 'Gravy';
+const FARMER_NAME = 'Amos Grubb';
+const TAUNTS = ["Supper's escaping!", 'Get back in my pot!', 'Come here, Gravy!', "That bird's mine!"];
+const SEARCH_LINES = ["Where'd that bird go?", 'Hmm... too quiet.'];
+
 function cachedLabel(prefix) {
   let value = -1;
   let text = '';
@@ -40,6 +48,14 @@ export function createRenderer(canvas) {
   const finalScoreLabel = cachedLabel('Score ');
   const finalDistanceLabel = cachedLabel('Distance ');
   const bestLabel = cachedLabel('Best ');
+  // Event captions, tracked across frames: the renderer watches the farmer's
+  // mode and the hidden flag itself, so a caption fires the moment he spots
+  // the turkey or loses it, in a staged frame as much as in live play.
+  let seenFarmerMode = 'chase';
+  let seenHidden = false;
+  let captionLine = '';
+  let captionColour = PALETTE.text;
+  let captionUntil = -1;
 
   function resize() {
     const ratio = window.devicePixelRatio || 1;
@@ -60,6 +76,19 @@ export function createRenderer(canvas) {
     context.textAlign = align;
     context.textBaseline = baseline;
     context.fillText(value, x, y);
+  }
+
+  /** The width `value` would take at `size`, for centring bubbles and chips. */
+  function measure(value, size) {
+    if (!fonts.has(size)) fonts.set(size, `bold ${size}px ${FONT}`);
+    context.font = fonts.get(size);
+    return context.measureText(value).width;
+  }
+
+  function roundedRect(x, y, width, height, radius) {
+    context.beginPath();
+    if (typeof context.roundRect === 'function') context.roundRect(x, y, width, height, radius);
+    else context.rect(x, y, width, height);
   }
 
   // --- The turkey, drawn in profile, running to the right. ---
@@ -274,6 +303,81 @@ export function createRenderer(canvas) {
     }
   }
 
+  // --- The farmer's voice: a speech bubble over his head, saying what his
+  // state says — taunts while he closes in, bewilderment while he searches. ---
+  function drawBubble(cx, bottom, line) {
+    const size = 17;
+    const width = measure(line, size) + 26;
+    const height = 36;
+    const x = Math.max(8, Math.min(FIELD.width - 8 - width, cx - width / 2));
+    const y = bottom - height;
+    // The tail first, so the bubble's fill covers its top seam.
+    context.fillStyle = '#fff6e3';
+    context.beginPath();
+    context.moveTo(cx - 8, bottom - 2);
+    context.lineTo(cx + 8, bottom - 2);
+    context.lineTo(cx, bottom + 11);
+    context.closePath();
+    context.fill();
+    context.strokeStyle = '#2b1a12';
+    context.lineWidth = 2;
+    context.beginPath();
+    context.moveTo(cx - 8, bottom - 2);
+    context.lineTo(cx, bottom + 11);
+    context.lineTo(cx + 8, bottom - 2);
+    context.stroke();
+    roundedRect(x, y, width, height, 10);
+    context.fillStyle = '#fff6e3';
+    context.fill();
+    context.strokeStyle = '#2b1a12';
+    context.lineWidth = 2;
+    context.stroke();
+    text(line, x + width / 2, y + height / 2, size, '#2b1a12', 'center', 'middle');
+  }
+
+  function drawFarmerVoice(state) {
+    const farmer = state.farmer;
+    if (state.caught || state.escaped || farmer.x < -60) return;
+    const cx = farmer.x + 40;
+    const bottom = FIELD.groundY - 140;
+    if (farmer.mode === 'search') {
+      drawBubble(cx, bottom, SEARCH_LINES[Math.floor(state.elapsed / 3) % SEARCH_LINES.length]);
+    } else if (!state.hidden && (state.pursuit >= 45 || farmer.mode === 'close')) {
+      drawBubble(cx, bottom, TAUNTS[Math.floor(state.elapsed / 2.6) % TAUNTS.length]);
+    }
+  }
+
+  // --- Event captions: a bold chip under the HUD when the chase turns. ---
+  function noteCaptions(state) {
+    if (state.farmer.mode === 'close' && seenFarmerMode !== 'close' && !state.hidden) {
+      captionLine = `HE SEES YOU — RUN, ${TURKEY_NAME.toUpperCase()}!`;
+      captionColour = '#ff5a3c';
+      captionUntil = state.elapsed + 2;
+    }
+    if (state.hidden && !seenHidden) {
+      captionLine = `LOST HIM! ${FARMER_NAME} is searching...`;
+      captionColour = '#9be15d';
+      captionUntil = state.elapsed + 2;
+    }
+    seenFarmerMode = state.farmer.mode;
+    seenHidden = state.hidden;
+  }
+
+  function drawCaption(state) {
+    if (captionLine === '' || state.elapsed >= captionUntil) return;
+    const size = 30;
+    const width = measure(captionLine, size) + 42;
+    const x = FIELD.width / 2 - width / 2;
+    const y = 104;
+    roundedRect(x, y, width, 48, 12);
+    context.fillStyle = 'rgba(43, 26, 18, 0.9)';
+    context.fill();
+    context.strokeStyle = captionColour;
+    context.lineWidth = 3;
+    context.stroke();
+    text(captionLine, FIELD.width / 2, y + 24, size, PALETTE.text, 'center', 'middle');
+  }
+
   function drawKnife(item) {
     context.save();
     context.translate(item.x + item.width / 2, item.y + item.height / 2);
@@ -343,10 +447,10 @@ export function createRenderer(canvas) {
       context.closePath();
       context.fill();
     } else if (item.timer < 0.6) {
-      // Telegraph: the oven glows and smokes just before it fires.
+      // Telegraph: the oven glows and smokes just before it fires, and says so.
       context.fillStyle = 'rgba(255, 123, 47, 0.35)';
       context.fillRect(item.x - 4, item.y - 14, item.width + 8, 14);
-      text('!', item.x + item.width / 2, item.y - 20, 30, PALETTE.ovenFlame, 'center');
+      text('HOT!', item.x + item.width / 2, item.y - 24, 20, PALETTE.ovenFlame, 'center');
     }
   }
 
@@ -365,7 +469,7 @@ export function createRenderer(canvas) {
     context.stroke();
   }
 
-  function drawHaystack(item) {
+  function drawHaystack(item, searching) {
     context.fillStyle = PALETTE.hay;
     context.beginPath();
     context.moveTo(item.x, item.y + item.height);
@@ -381,7 +485,9 @@ export function createRenderer(canvas) {
       context.lineTo(x + 8, item.y + 6);
       context.stroke();
     }
-    text('HIDE!', item.x + item.width / 2, item.y - 12, 20, PALETTE.text, 'center');
+    // The stack advertises itself only while the farmer is hunting through
+    // the yard for the bird already in it.
+    if (searching) text('HIDE!', item.x + item.width / 2, item.y - 12, 20, PALETTE.text, 'center');
   }
 
   function drawCorn(item) {
@@ -541,14 +647,36 @@ export function createRenderer(canvas) {
       context.arc(1060, 110, 46, 0, Math.PI * 2);
       context.fill();
       context.fillStyle = 'rgba(255, 243, 224, 0.75)';
-      for (let index = 0; index < 3; index += 1) {
-        const cx = ((index * 430 + elapsed * 12) % (FIELD.width + 300)) - 150;
-        const cy = 70 + index * 52;
+      for (let index = 0; index < 5; index += 1) {
+        const cx = ((index * 300 + elapsed * 12) % (FIELD.width + 300)) - 150;
+        const cy = 58 + (index % 3) * 46;
+        const rx = 56 + (index % 3) * 14;
         context.beginPath();
-        context.ellipse(cx, cy, 70, 18, 0, 0, Math.PI * 2);
+        context.ellipse(cx, cy, rx, rx * 0.26, 0, 0, Math.PI * 2);
         context.fill();
         context.beginPath();
-        context.ellipse(cx + 40, cy + 6, 50, 14, 0, 0, Math.PI * 2);
+        context.ellipse(cx + rx * 0.55, cy + 6, rx * 0.7, rx * 0.2, 0, 0, Math.PI * 2);
+        context.fill();
+      }
+      // Rolling hills on the horizon, paler than the barns and scrolling
+      // slower: the far layer the silhouettes stand in front of.
+      const hills = (state.distance * 0.1) % 900;
+      context.fillStyle = 'rgba(172, 102, 58, 0.4)';
+      for (let index = -1; index < 3; index += 1) {
+        const x = index * 900 - hills;
+        context.beginPath();
+        context.ellipse(x + 450, 520, 470, 130, 0, Math.PI, Math.PI * 2);
+        context.fill();
+      }
+      // A treeline along the hills' foot, a touch darker than the hills.
+      const treeLine = (state.distance * 0.16) % 150;
+      const treeSizes = [24, 32, 26, 36, 28];
+      context.fillStyle = 'rgba(146, 84, 48, 0.45)';
+      for (let index = -1; index < 10; index += 1) {
+        const x = index * 150 - treeLine;
+        const r = treeSizes[((index % 5) + 5) % 5];
+        context.beginPath();
+        context.arc(x + 45, 470 - r * 0.4, r, 0, Math.PI * 2);
         context.fill();
       }
       // Distant barn and trees, scrolling slowly.
@@ -563,6 +691,14 @@ export function createRenderer(canvas) {
         context.lineTo(x + 130, 430);
         context.closePath();
         context.fill();
+        // A sunlit edge along the roof slopes, so the barn has a lit side.
+        context.strokeStyle = 'rgba(255, 222, 168, 0.5)';
+        context.lineWidth = 3;
+        context.beginPath();
+        context.moveTo(x - 10, 430);
+        context.lineTo(x + 60, 380);
+        context.lineTo(x + 130, 430);
+        context.stroke();
         if (state.stage === 1) {
           // Inside the barn's leg the barns get a pale door with an X brace.
           context.fillStyle = 'rgba(255, 240, 220, 0.28)';
@@ -581,6 +717,12 @@ export function createRenderer(canvas) {
         context.arc(x + 190, 470, 42, 0, Math.PI * 2);
         context.fill();
         context.fillRect(x + 186, 470, 8, 50);
+        // The same light catches the tree's upper-left rim.
+        context.strokeStyle = 'rgba(255, 222, 168, 0.35)';
+        context.lineWidth = 3;
+        context.beginPath();
+        context.arc(x + 190, 470, 42, Math.PI * 0.9, Math.PI * 1.5);
+        context.stroke();
       }
       // The ground and the fence posts rushing past.
       context.fillStyle = stage.ground;
@@ -637,10 +779,11 @@ export function createRenderer(canvas) {
       else if (thing.kind === KIND_POT) drawPot(thing);
       else if (thing.kind === KIND_OVEN) drawOven(thing);
       else if (thing.kind === KIND_BALE) drawBale(thing);
-      else if (thing.kind === KIND_HAYSTACK) drawHaystack(thing);
+      else if (thing.kind === KIND_HAYSTACK) drawHaystack(thing, state.farmer.mode === 'search');
     }
     const runPhase = state.elapsed * 9;
     drawFarmer(state.farmer, runPhase);
+    drawFarmerVoice(state);
     const player = state.player;
     if (player.invulnerable === 0 || Math.floor(player.invulnerable * 10) % 2 === 1) {
       drawTurkey(player, runPhase, state.hidden);
@@ -673,11 +816,35 @@ export function createRenderer(canvas) {
     context.fillRect(barX, 62, barWidth * Math.min(1, state.metres / ESCAPE_DISTANCE), 10);
     text('FARM', barX - 8, 66, 14, PALETTE.muted, 'right', 'top');
     text('FOREST', barX + barWidth + 8, 66, 14, PALETTE.muted, 'left', 'top');
+    // Stage ticks on the bar, and Gravy's own marker riding it: his head,
+    // beak and name, so the bar reads as a road he is actually on.
+    context.fillStyle = 'rgba(255, 243, 224, 0.75)';
+    context.fillRect(barX + barWidth / 3, 60, 2, 14);
+    context.fillRect(barX + (barWidth * 2) / 3, 60, 2, 14);
+    const markerX = barX + barWidth * Math.min(1, state.metres / ESCAPE_DISTANCE);
+    context.fillStyle = PALETTE.head;
+    context.beginPath();
+    context.arc(markerX, 67, 6, 0, Math.PI * 2);
+    context.fill();
+    context.strokeStyle = '#4a2c14';
+    context.lineWidth = 1.5;
+    context.stroke();
+    context.fillStyle = PALETTE.beak;
+    context.beginPath();
+    context.moveTo(markerX + 5, 65);
+    context.lineTo(markerX + 11, 67);
+    context.lineTo(markerX + 5, 70);
+    context.closePath();
+    context.fill();
+    text(TURKEY_NAME.toUpperCase(), Math.max(barX + 20, Math.min(barX + barWidth - 20, markerX)), 78, 11, PALETTE.muted, 'center', 'top');
     // Lives as hearts, top right.
     const firstHeart = FIELD.width - 24 - LIVES * (HEART_SIZE + HEART_GAP) + HEART_GAP;
     for (let life = 0; life < LIVES; life += 1) {
       drawHeart(firstHeart + life * (HEART_SIZE + HEART_GAP) + HEART_SIZE / 2, 34, life < state.lives);
     }
+    // Corn gathered, counted beside the hearts: a cob and its tally.
+    drawCorn({ x: firstHeart - 40, y: 14, width: 22, height: 22 });
+    text(`x ${state.cornStreak}`, firstHeart - 48, 24, 22, PALETTE.text, 'right', 'top');
     // The farmer's pursuit bar, bottom left: how close dinner is.
     const pursuitWidth = 220;
     context.fillStyle = 'rgba(0, 0, 0, 0.45)';
@@ -688,7 +855,16 @@ export function createRenderer(canvas) {
     context.strokeStyle = PALETTE.text;
     context.lineWidth = 2;
     context.strokeRect(24, FIELD.height - 44, pursuitWidth, 18);
-    text(state.hidden ? 'HIDDEN — the farmer is searching!' : 'FARMER', 24 + pursuitWidth + 12, FIELD.height - 28, 18, state.hidden ? '#9be15d' : PALETTE.text, 'left', 'top');
+    // The pursuit, quantified: who he is, how many pixels of daylight are
+    // left, and what he is doing about it.
+    let farmerStatus;
+    if (state.hidden) {
+      farmerStatus = `${FARMER_NAME} · SEARCHING`;
+    } else {
+      const gap = Math.max(0, Math.round(state.player.x - (state.farmer.x + 76)));
+      farmerStatus = `${FARMER_NAME} ${gap} px · ${state.farmer.mode === 'close' ? 'ON YOUR TAIL' : 'HUNTING'}`;
+    }
+    text(farmerStatus, 24 + pursuitWidth + 12, FIELD.height - 28, 18, state.hidden ? '#9be15d' : PALETTE.text, 'left', 'top');
     text(muted ? 'M: sound off' : 'M: mute', FIELD.width - 24, FIELD.height - 28, 16, PALETTE.muted, 'right', 'top');
   }
 
@@ -726,17 +902,90 @@ export function createRenderer(canvas) {
     text(prompt, FIELD.width / 2, y + height - 40, 24, PALETTE.corn, 'center');
   }
 
+  // The title panel is narrower than the centred panels and sits right of
+  // centre: the turkey and the farmer stand on the open left of the field,
+  // and the panel must not cover either of them.
+  const TITLE_PANEL = { width: 560, centreX: 695, top: 150, line: 34, bottom: 76 };
+  function drawTitlePanel(title, lines, prompt) {
+    const height = TITLE_PANEL.top + lines.length * TITLE_PANEL.line + TITLE_PANEL.bottom;
+    const x = TITLE_PANEL.centreX - TITLE_PANEL.width / 2;
+    const y = (FIELD.height - height) / 2;
+    context.fillStyle = PALETTE.panel;
+    context.fillRect(x, y, TITLE_PANEL.width, height);
+    context.strokeStyle = PALETTE.panelEdge;
+    context.lineWidth = 3;
+    context.strokeRect(x, y, TITLE_PANEL.width, height);
+    context.textBaseline = 'alphabetic';
+    text(title, TITLE_PANEL.centreX, y + 78, 48, PALETTE.text, 'center');
+    for (let index = 0; index < lines.length; index += 1) {
+      text(lines[index], TITLE_PANEL.centreX, y + TITLE_PANEL.top + index * TITLE_PANEL.line, 22, PALETTE.muted, 'center');
+    }
+    text(prompt, TITLE_PANEL.centreX, y + height - 40, 24, PALETTE.corn, 'center');
+  }
+
   const TITLE_LINES = [
     'The farmer wants you for Thanksgiving dinner.',
-    'Run 1500 m to the forest. Jump the knives, slide',
-    'under the pots, dodge the oven — and hide in the',
-    'haystacks when he gets too close.',
-    'Space / click: jump    ↓ : slide    P: pause    M: mute',
+    'Gravy vs Amos Grubb, one hungry farmer.',
+    'Run 1500 m to the forest. Jump the knives,',
+    'slide under the pots, dodge the oven — and',
+    'hide in the haystacks when he gets too close.',
+    'Space / click: jump    ↓ : slide',
+    'P: pause    M: mute',
     '',
   ];
   const PAUSED_LINES = ['The knives will wait for you.'];
   const CAUGHT_LINES = ['', '', 'The farmer got his Thanksgiving dinner.'];
-  const ESCAPED_LINES = ['', '', 'You made it to the forest. Happy Thanksgiving!'];
+
+  function formatTime(elapsed) {
+    const seconds = Math.floor(elapsed);
+    return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
+  }
+
+  // The escaped end screen as an itemised ledger: what the run earned, row
+  // by row, with a grade stamp cocked in the corner and the turkey's own
+  // word on the whole business, attributed.
+  function drawEscapedPanel(state) {
+    const rows = [
+      ['Distance', `${Math.floor(state.metres)} m of ${ESCAPE_DISTANCE} m`],
+      ['Score', String(state.score)],
+      ['Corn gathered', String(state.cornStreak)],
+      ['Lives left', `${state.lives} of ${LIVES}`],
+      ['Time', formatTime(state.elapsed)],
+    ];
+    const width = 680;
+    const lineHeight = 36;
+    const height = 132 + rows.length * lineHeight + 116;
+    const x = (FIELD.width - width) / 2;
+    const y = (FIELD.height - height) / 2;
+    context.fillStyle = PALETTE.panel;
+    context.fillRect(x, y, width, height);
+    context.strokeStyle = PALETTE.panelEdge;
+    context.lineWidth = 3;
+    context.strokeRect(x, y, width, height);
+    context.textBaseline = 'alphabetic';
+    text('ESCAPED!', FIELD.width / 2, y + 70, 46, PALETTE.text, 'center');
+    text(`${TURKEY_NAME} made it to the forest. Happy Thanksgiving!`, FIELD.width / 2, y + 100, 19, PALETTE.muted, 'center');
+    // The stamp: FREE BIRD, in green, at a confident angle.
+    context.save();
+    context.translate(x + width - 104, y + 52);
+    context.rotate(-0.16);
+    context.strokeStyle = '#9be15d';
+    context.lineWidth = 3;
+    context.strokeRect(-84, -24, 168, 48);
+    text('FREE BIRD', 0, 1, 27, '#9be15d', 'center', 'middle');
+    context.restore();
+    for (let index = 0; index < rows.length; index += 1) {
+      const rowY = y + 132 + index * lineHeight;
+      if (index > 0) {
+        context.fillStyle = 'rgba(233, 196, 106, 0.25)';
+        context.fillRect(x + 40, rowY - 25, width - 80, 1);
+      }
+      text(rows[index][0], x + 48, rowY, 21, PALETTE.muted, 'left');
+      text(rows[index][1], x + width - 48, rowY, 21, PALETTE.text, 'right');
+    }
+    text(`"Still not dinner." — ${TURKEY_NAME}`, FIELD.width / 2, y + 132 + rows.length * lineHeight + 36, 20, PALETTE.text, 'center');
+    text('Press Space or click to run again', FIELD.width / 2, y + height - 34, 23, PALETTE.corn, 'center');
+  }
 
   /** Paint one frame: the field, then the HUD or a panel for the screen the game is on. */
   function draw(state, screen, best, muted) {
@@ -746,21 +995,22 @@ export function createRenderer(canvas) {
     context.setTransform(view.scale, 0, 0, view.scale, view.x, view.y);
     drawField(state, state.elapsed);
     if (screen === SCREEN_TITLE) {
-      TITLE_LINES[5] = bestLabel(best);
-      drawPanel('GOBBLE DASH', TITLE_LINES, 'Press Space or click to run');
+      TITLE_LINES[TITLE_LINES.length - 1] = bestLabel(best);
+      drawTitlePanel('GOBBLE DASH', TITLE_LINES, 'Press Space or click to run');
       return;
     }
     drawHud(state, muted);
-    if (screen === SCREEN_PLAY) drawBanner(state);
-    else if (screen === SCREEN_PAUSED) drawPanel('Paused', PAUSED_LINES, 'Press P to keep running');
+    if (screen === SCREEN_PLAY) {
+      noteCaptions(state);
+      drawCaption(state);
+      drawBanner(state);
+    } else if (screen === SCREEN_PAUSED) drawPanel('Paused', PAUSED_LINES, 'Press P to keep running');
     else if (screen === SCREEN_OVER_CAUGHT) {
       CAUGHT_LINES[0] = finalScoreLabel(state.score);
       CAUGHT_LINES[1] = finalDistanceLabel(`${Math.floor(state.metres)} m`);
       drawPanel('CAUGHT!', CAUGHT_LINES, 'Press Space or click to run again');
     } else if (screen === SCREEN_OVER_ESCAPED) {
-      ESCAPED_LINES[0] = finalScoreLabel(state.score);
-      ESCAPED_LINES[1] = finalDistanceLabel(`${Math.floor(state.metres)} m`);
-      drawPanel('ESCAPED!', ESCAPED_LINES, 'Press Space or click to run again');
+      drawEscapedPanel(state);
     }
   }
 

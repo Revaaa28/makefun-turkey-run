@@ -11,6 +11,16 @@
 // the autopilot fly while the staging watches for the composition — farmer
 // visible, turkey mid-dodge — and freezes there. The conditions relax as
 // the run goes on, so the scene always lands somewhere truthful.
+//
+// The title scene is staged the same way: the same two honest hits bring
+// the farmer into frame behind the panel, and the freeze waits for the
+// turkey to be on the ground, where the panel's open side shows it.
+//
+// The cover wants the turkey LOW, just clearing a carving knife. A jump's
+// apex is 269 px up and sits over the hazard, so a low frame with the
+// knife directly underneath does not exist: low means beside the knife,
+// rising toward it or dropping just past it, and the composition asks for
+// exactly that.
 import { FIELD, STEP, TURKEY } from './config.js';
 import {
   EVENT_HIT, EVENT_OVER, KIND_BALE, KIND_CORN, KIND_FALLING, KIND_HAYSTACK,
@@ -18,7 +28,6 @@ import {
 } from './world.js';
 import { SCREEN_OVER_CAUGHT, SCREEN_OVER_ESCAPED, SCREEN_PLAY, SCREEN_TITLE } from './render.js';
 
-const START_SECONDS = 5;
 const END_LIMIT_SECONDS = 240;
 
 /** How far ahead, in px, the autopilot reacts to a hazard. */
@@ -92,9 +101,11 @@ function thingInRange(state, kind, minX, maxX) {
 }
 
 /**
- * The cover composition: the farmer in frame and close, the turkey airborne
- * over a ground hazard, corn on screen. Strict early, relaxed as the
- * farmyard runs out.
+ * The cover composition: the farmer in frame and close, the turkey LOW
+ * beside a carving knife — rising toward it or dropping just past it —
+ * with a corn trail or a haystack in the frame. Strict early, relaxed as
+ * the farmyard runs out (the last tier is the old cover's terms: any low
+ * pass over the hazard).
  */
 function playComposition(state) {
   if (state.stage !== 0 || state.hidden || state.player.invulnerable !== 0) return false;
@@ -102,21 +113,28 @@ function playComposition(state) {
   const strict = state.metres < 300;
   const mid = state.metres < 430;
   const air = (FIELD.groundY - TURKEY.height) - state.player.y;
-  if (air < (strict ? 40 : 25) || air > 235) return false;
-  if (state.farmer.x < (strict ? 25 : mid ? -10 : -45)) return false;
-  if (state.pursuit < (strict ? 55 : mid ? 48 : 42)) return false;
+  if (air < (strict ? 42 : mid ? 38 : 35) || air > (strict ? 115 : mid ? 160 : 235)) return false;
+  if (state.farmer.x < (strict ? 50 : mid ? 10 : -45)) return false;
+  // The floor is 45 even relaxed: below it the farmer has no speech bubble,
+  // and the cover must show him talking.
+  if (state.pursuit < (strict ? 56 : mid ? 47 : 45)) return false;
   const centre = TURKEY.x + TURKEY.width / 2;
+  const hazardMin = strict ? 65 : mid ? 50 : 0;
+  const hazardMax = strict ? 125 : 140;
   let hazard = false;
   let corn = false;
+  let haystack = false;
   for (let index = 0; index < state.things.length; index += 1) {
     const thing = state.things[index];
     if (!thing.active) continue;
-    if ((thing.kind === KIND_KNIFE || (!strict && thing.kind === KIND_BALE))
-      && Math.abs(thing.x + thing.width / 2 - centre) < 125) hazard = true;
+    const offset = Math.abs(thing.x + thing.width / 2 - centre);
+    if (thing.kind === KIND_KNIFE && offset >= hazardMin && offset <= hazardMax) hazard = true;
+    if (!strict && thing.kind === KIND_BALE && offset < hazardMax) hazard = true;
     if (thing.kind === KIND_CORN && thing.x > 0 && thing.x < FIELD.width) corn = true;
+    if (thing.kind === KIND_HAYSTACK && thing.x > -50 && thing.x < FIELD.width) haystack = true;
   }
   if (!hazard) return false;
-  if (strict && !corn) return false;
+  if (strict && !corn && !haystack) return false;
   return true;
 }
 
@@ -135,9 +153,21 @@ function stagePlay(world) {
   return { screen: SCREEN_PLAY, best: state.score };
 }
 
+/** Is an oven in frame on the edge of firing — flame down, timer nearly out? */
+function telegraphingOven(state) {
+  for (let index = 0; index < state.things.length; index += 1) {
+    const thing = state.things[index];
+    if (thing.active && thing.kind === KIND_OVEN && thing.flame === 0 && thing.timer < 0.6
+      && thing.x > -20 && thing.x < FIELD.width - 60) return true;
+  }
+  return false;
+}
+
 /**
  * The kitchen composition: an oven in the room, the farmer coming in at the
- * left edge, the turkey dodging. Strict early, relaxed deeper in.
+ * left edge, the turkey dodging — and, while the run is young enough to
+ * wait for it, an oven caught mid-telegraph, so its HOT! label is showing.
+ * Strict early, relaxed deeper in.
  */
 function kitchenComposition(state) {
   if (state.stage !== 2 || state.hidden || state.player.invulnerable !== 0) return false;
@@ -147,10 +177,12 @@ function kitchenComposition(state) {
   const dodging = state.player.jumping || state.player.sliding;
   if (state.metres < 1300) {
     return farmerIn && state.farmer.x <= 60 && dodging
-      && thingInRange(state, KIND_POT, 0, FIELD.width);
+      && thingInRange(state, KIND_POT, 0, FIELD.width)
+      && telegraphingOven(state);
   }
   if (state.metres < 1390) {
-    return farmerIn && state.farmer.x <= 130 && dodging;
+    return farmerIn && state.farmer.x <= 130 && dodging
+      && (telegraphingOven(state) || state.metres > 1360);
   }
   return farmerIn && state.farmer.x <= 220;
 }
@@ -187,6 +219,35 @@ function stageKitchen(world) {
 }
 
 /**
+ * The title composition: the chase already joined behind the panel — the
+ * farmer in frame and close, the turkey on the ground, where the panel's
+ * open side shows both of them. Strict early, relaxed deeper in.
+ */
+function titleComposition(state) {
+  if (state.stage !== 0 || state.hidden || state.player.invulnerable !== 0) return false;
+  if (state.player.jumping || state.player.sliding || state.caught || state.escaped) return false;
+  const strict = state.metres < 330;
+  if (state.pursuit < (strict ? 56 : 46)) return false;
+  if (state.farmer.x < (strict ? 40 : 5)) return false;
+  return true;
+}
+
+/** The title scene: two honest hits, then the autopilot until the frame. */
+function stageStart(world) {
+  const state = world.state;
+  let hitsWanted = 2;
+  for (let index = 0; index < 20000; index += 1) {
+    const move = stagedMove(world, hitsWanted);
+    const events = world.step(STEP, move.jump, move.slide);
+    if (events & EVENT_HIT) hitsWanted -= 1;
+    if (events & EVENT_OVER) break;
+    if (hitsWanted <= 0 && titleComposition(state)) break;
+    if (state.metres > 490) break;
+  }
+  return { screen: SCREEN_TITLE, best: 0 };
+}
+
+/**
  * Set `world` to the named scene (start, play, kitchen or end; any other name
  * is start) and return the screen to draw over it and the best score to show.
  */
@@ -205,9 +266,5 @@ export function stageShot(name, world) {
       best: world.state.score,
     };
   }
-  for (let index = 0; index < START_SECONDS / STEP; index += 1) {
-    const move = autopilot(world.state);
-    world.step(STEP, move.jump, move.slide);
-  }
-  return { screen: SCREEN_TITLE, best: 0 };
+  return stageStart(world);
 }

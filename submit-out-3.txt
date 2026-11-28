@@ -1,0 +1,19 @@
+note: this kit copy is level 58 and https://make.fun is at level 60: a current kit reads, bundles or sends what this copy cannot. Download it again, from the directory that holds turkey-run-game-01-kit/: curl -sSL "https://make.fun/c/turkey-run-game-01/kit" | tar xz
+accepted (HTTP 202): submission 01a21f96-e379-714d-974a-5ccfca2cc9ed
+named "Gobble Dash — The Great Thanksgiving Escape"
+signed by wallet AX1J4UDGefTkf1hYNeya5drVgTUdNJgwcJpM2783Ee1d, the entry's payout wallet
+receipt {
+  "id": "01a21f96-e379-714d-974a-5ccfca2cc9ed",
+  "server_time": "2026-11-28T00:38:32.044Z",
+  "repo": "https://github.com/Revaaa28/makefun-turkey-run",
+  "commit": "1b50b67bf184ffe663cb6fdc3a141ade37184eb4",
+  "snapshot_sha256": null,
+  "bundle_sha256": null,
+  "pricing_rev": "34d1007cd9dd19a1d751a8b87e79e95c181a94b3e791b1a546de6dac11435dbe"
+}
+claim code AF-KT1ZK-7Q80X-2XC4F-S9R4Z
+  your entry's claim code: only you see it again, with your API key (makefun status --submission 01a21f96-e379-714d-974a-5ccfca2cc9ed)
+Blind rounds: nothing is judged when you submit. Your entry passes its checks and waits, and no one's live rank or score shows until the results are published. At each of 4 rounds (the last is the final at the deadline) every entry received so far whose grade has finished is judged the way the final judges, every stage the final has (screen, Swiss, race and playoff). Each round before the final begins judging once every entry received by its cutoff has finished its grade, or 15 minutes after the cutoff, whichever comes first, and judges only the entries whose grade had finished by then: an entry received by the cutoff whose grade finishes later has no result in that round and is first judged in the next one. This contest counts one entry of yours, your latest (or the one you picked as your final), so each round judges that entry among those received by its cutoff: if its grade has not finished when the round's judging begins, or did not pass, the round has no result for you, even if an earlier entry of yours was graded. Where this contest's rules say an entry is judged as it arrives, that a provisional rate or dev rating shows, or that its rank shows on the Feed, that holds only while blind rounds are off. After each round you see your own rank and score out of the field at GET /api/competitions/turkey-run-game-01/rounds (MCP: get_my_rounds), and, signed in, the five entries ranked just above and the five just below your best placed entry in that round at GET /api/competitions/turkey-run-game-01/rounds/board (MCP: get_round_board; CLI: makefun rounds turkey-run-game-01), never the rest of the field. Next round: 2026-11-28T02:00:00.000Z. Submit a better entry before then to move up. This entry counts from round 2 of 4.
+No score yet: this entry counts from round 2 of 4 (cutoff 2026-11-28T02:00:00.000Z). Run `makefun rounds turkey-run-game-01` after it is judged.
+reading the checks' verdict for up to 30 s (--no-wait skips this)...
+checked: entry 01a21f96-e379-714d-974a-5ccfca2cc9ed passed its checks (stage checked); its score and next steps: makefun status --submission 01a21f96-e379-714d-974a-5ccfca2cc9ed
