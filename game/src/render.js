@@ -40,8 +40,6 @@ export function createRenderer(canvas) {
   const finalScoreLabel = cachedLabel('Score ');
   const finalDistanceLabel = cachedLabel('Distance ');
   const bestLabel = cachedLabel('Best ');
-  let lastStage = -1;
-  let stageChangedAt = 0;
 
   function resize() {
     const ratio = window.devicePixelRatio || 1;
@@ -94,17 +92,22 @@ export function createRenderer(canvas) {
       context.lineTo(cx + 8 - legSwing, base + 12);
       context.stroke();
     }
-    // Tail fan: four feathers fanning up behind, each edged dark so the fan
-    // reads against the sky and the ground alike.
-    for (let index = 0; index < 4; index += 1) {
-      context.fillStyle = PALETTE.tail[index];
+    // Tail fan: five feathers fanning up behind, each edged dark and lit with
+    // a pale inner feather, so the fan reads at a glance against the sky and
+    // the ground alike.
+    for (let index = 0; index < 5; index += 1) {
+      const spread = (index - 2) * 0.34;
+      context.fillStyle = PALETTE.tail[index % PALETTE.tail.length];
       context.beginPath();
-      const spread = (index - 1.5) * 0.42;
-      context.ellipse(cx - 26, base - 26, 30, 13, spread, 0, Math.PI * 2);
+      context.ellipse(cx - 27, base - 27, 34, 14, spread, 0, Math.PI * 2);
       context.fill();
       context.strokeStyle = '#4a2c14';
       context.lineWidth = 2;
       context.stroke();
+      context.fillStyle = 'rgba(247, 224, 138, 0.55)';
+      context.beginPath();
+      context.ellipse(cx - 27, base - 27, 19, 7, spread, 0, Math.PI * 2);
+      context.fill();
     }
     // Body and belly, edged dark so the turkey never melts into the field.
     context.fillStyle = PALETTE.turkeyBody;
@@ -138,7 +141,11 @@ export function createRenderer(canvas) {
       context.fill();
       context.fillStyle = PALETTE.wattle;
       context.beginPath();
-      context.ellipse(cx + 30, base - 36, 4, 7, 0, 0, Math.PI * 2);
+      context.ellipse(cx + 30, base - 35, 5, 9, 0, 0, Math.PI * 2);
+      context.fill();
+      // The snood: the red flap draped over the beak.
+      context.beginPath();
+      context.ellipse(cx + 37, base - 52, 7, 3, 0.5, 0, Math.PI * 2);
       context.fill();
       context.fillStyle = '#222';
       context.beginPath();
@@ -158,39 +165,96 @@ export function createRenderer(canvas) {
     }
   }
 
-  // --- The farmer, chasing from the left in overalls and a straw hat. ---
+  // --- The farmer, chasing from the left: overalls, a butcher's apron, a red
+  // neckerchief and a carving knife held high, so he reads at a glance. ---
   function drawFarmer(farmer, runPhase) {
     if (farmer.x < -120) return;
     const base = FIELD.groundY;
     const cx = farmer.x + 40;
     const legSwing = Math.sin(runPhase * 2.4) * 12;
     const searching = farmer.mode === 'search';
+    // Legs in overalls, with dark boots.
     context.strokeStyle = PALETTE.farmerOveralls;
     context.lineWidth = 7;
     context.lineCap = 'round';
     context.beginPath();
     context.moveTo(cx - 6, base - 34);
-    context.lineTo(cx - 6 + (searching ? 0 : legSwing), base);
+    context.lineTo(cx - 6 + (searching ? 0 : legSwing), base - 4);
     context.moveTo(cx + 6, base - 34);
-    context.lineTo(cx + 6 - (searching ? 0 : legSwing), base);
+    context.lineTo(cx + 6 - (searching ? 0 : legSwing), base - 4);
     context.stroke();
+    context.fillStyle = '#33231a';
+    context.fillRect(cx - 12 + (searching ? 0 : legSwing), base - 5, 13, 5);
+    context.fillRect(cx + (searching ? 0 : -legSwing), base - 5, 13, 5);
     // Overalls and shirt.
     context.fillStyle = PALETTE.farmerOveralls;
     context.fillRect(cx - 14, base - 66, 28, 34);
     context.fillStyle = PALETTE.farmerShirt;
     context.fillRect(cx - 16, base - 88, 32, 26);
-    // One arm pumping, or shading his eyes while he searches.
+    // The apron: a pale trapezoid over the front, with its neck strap.
+    context.fillStyle = '#f3e5c8';
+    context.beginPath();
+    context.moveTo(cx - 10, base - 78);
+    context.lineTo(cx + 12, base - 78);
+    context.lineTo(cx + 14, base - 32);
+    context.lineTo(cx - 12, base - 32);
+    context.closePath();
+    context.fill();
+    context.strokeStyle = '#d8c49a';
+    context.lineWidth = 2;
+    context.beginPath();
+    context.moveTo(cx - 10, base - 78);
+    context.lineTo(cx + 1, base - 88);
+    context.lineTo(cx + 12, base - 78);
+    context.stroke();
+    // The neckerchief: a red triangle at the throat.
+    context.fillStyle = PALETTE.wattle;
+    context.beginPath();
+    context.moveTo(cx - 6, base - 88);
+    context.lineTo(cx + 10, base - 88);
+    context.lineTo(cx + 2, base - 76);
+    context.closePath();
+    context.fill();
+    // The rear arm, pumping as he runs.
     context.strokeStyle = PALETTE.farmerShirt;
     context.lineWidth = 6;
+    context.beginPath();
+    context.moveTo(cx - 12, base - 84);
+    context.lineTo(cx - 24 - legSwing * 0.5, base - 62);
+    context.stroke();
+    // The front arm: shading his eyes while he searches, or raised high with
+    // the carving knife when he is on the turkey's tail.
     context.beginPath();
     if (searching) {
       context.moveTo(cx + 10, base - 84);
       context.lineTo(cx + 26, base - 98);
+      context.stroke();
     } else {
-      context.moveTo(cx + 14, base - 84);
-      context.lineTo(cx + 26 + legSwing * 0.5, base - 62);
+      context.moveTo(cx + 13, base - 84);
+      context.lineTo(cx + 30, base - 106);
+      context.stroke();
+      // The knife in the raised hand: handle, then a long pale blade.
+      context.save();
+      context.translate(cx + 32, base - 108);
+      context.rotate(-0.45);
+      context.fillStyle = PALETTE.handle;
+      context.fillRect(-14, -3, 13, 6);
+      context.fillStyle = PALETTE.knife;
+      context.beginPath();
+      context.moveTo(0, -5);
+      context.lineTo(30, -3);
+      context.lineTo(34, 1);
+      context.lineTo(2, 5);
+      context.closePath();
+      context.fill();
+      context.strokeStyle = PALETTE.knifeEdge;
+      context.lineWidth = 1.5;
+      context.beginPath();
+      context.moveTo(30, -3);
+      context.lineTo(2, 5);
+      context.stroke();
+      context.restore();
     }
-    context.stroke();
     // Head, moustache and straw hat.
     context.fillStyle = PALETTE.farmerSkin;
     context.beginPath();
@@ -200,7 +264,7 @@ export function createRenderer(canvas) {
     context.fillRect(cx + 8, base - 94, 14, 4);
     context.fillStyle = PALETTE.farmerHat;
     context.beginPath();
-    context.ellipse(cx + 4, base - 108, 24, 6, 0, 0, Math.PI * 2);
+    context.ellipse(cx + 4, base - 108, 27, 6, 0, 0, Math.PI * 2);
     context.fill();
     context.fillRect(cx - 8, base - 122, 24, 12);
     if (farmer.mode === 'close') {
@@ -352,6 +416,102 @@ export function createRenderer(canvas) {
     context.fill();
   }
 
+  // --- The kitchen, indoors: a warm wall with wainscot, a lit window, a rail
+  // of hanging pots and knives, and a tall stove against the wall. ---
+  function drawKitchenBackdrop(state) {
+    // Wainscot: a dark wood band along the wall, with a chair rail on top.
+    context.fillStyle = '#5d3a22';
+    context.fillRect(0, 428, FIELD.width, FIELD.groundY - 428);
+    context.fillStyle = '#7a4c28';
+    context.fillRect(0, 428, FIELD.width, 8);
+    // The room's features repeat on the slow scroll.
+    const far = (state.distance * 0.25) % 640;
+    for (let index = -1; index < 3; index += 1) {
+      const x = index * 640 - far;
+      // A window: dark frame, warm panes, curtains at the top corners.
+      context.fillStyle = '#4a2c14';
+      context.fillRect(x + 40, 104, 148, 178);
+      context.fillStyle = '#ffd98a';
+      context.fillRect(x + 52, 116, 124, 154);
+      context.fillStyle = '#4a2c14';
+      context.fillRect(x + 108, 116, 10, 154);
+      context.fillRect(x + 52, 186, 124, 10);
+      context.fillStyle = STAGES[2].accent;
+      context.beginPath();
+      context.moveTo(x + 40, 104);
+      context.lineTo(x + 92, 104);
+      context.lineTo(x + 40, 152);
+      context.closePath();
+      context.fill();
+      context.beginPath();
+      context.moveTo(x + 188, 104);
+      context.lineTo(x + 136, 104);
+      context.lineTo(x + 188, 152);
+      context.closePath();
+      context.fill();
+      context.fillRect(x + 32, 282, 164, 10);
+      // The hanging rail, with a pot, a pan and a knife in silhouette.
+      context.fillStyle = '#3a2415';
+      context.fillRect(x + 236, 100, 388, 7);
+      context.fillStyle = 'rgba(43, 24, 14, 0.88)';
+      context.beginPath();
+      context.ellipse(x + 292, 152, 27, 24, 0, 0, Math.PI * 2);
+      context.fill();
+      context.fillRect(x + 289, 100, 5, 30);
+      context.beginPath();
+      context.arc(x + 392, 156, 21, 0, Math.PI * 2);
+      context.fill();
+      context.fillRect(x + 389, 100, 5, 38);
+      context.save();
+      context.translate(x + 486, 104);
+      context.rotate(0.1);
+      context.fillRect(-3, 0, 6, 20);
+      context.beginPath();
+      context.moveTo(-7, 20);
+      context.lineTo(9, 20);
+      context.lineTo(3, 62);
+      context.lineTo(-7, 62);
+      context.closePath();
+      context.fill();
+      context.restore();
+      // The stove: a tall range with a short pipe, an oven door and a warm
+      // window, standing against the wall on the floor line.
+      context.fillStyle = '#3c3f45';
+      context.fillRect(x + 336, FIELD.groundY - 176, 168, 176);
+      context.fillRect(x + 348, FIELD.groundY - 316, 22, 140);
+      context.fillStyle = '#22252a';
+      context.fillRect(x + 358, FIELD.groundY - 128, 124, 86);
+      context.fillStyle = '#ff8c42';
+      context.fillRect(x + 404, FIELD.groundY - 106, 32, 22);
+      context.fillStyle = '#c9ced6';
+      context.fillRect(x + 366, FIELD.groundY - 140, 108, 5);
+      context.beginPath();
+      context.arc(x + 384, FIELD.groundY - 184, 11, 0, Math.PI * 2);
+      context.fill();
+      context.beginPath();
+      context.arc(x + 452, FIELD.groundY - 184, 11, 0, Math.PI * 2);
+      context.fill();
+    }
+  }
+
+  // --- The kitchen floor: wooden planks with a baseboard, seams scrolling. ---
+  function drawKitchenFloor(state) {
+    context.fillStyle = '#6e4525';
+    context.fillRect(0, FIELD.groundY, FIELD.width, FIELD.height - FIELD.groundY);
+    context.fillStyle = '#4a2c14';
+    context.fillRect(0, FIELD.groundY, FIELD.width, 8);
+    context.fillStyle = 'rgba(40, 22, 10, 0.6)';
+    context.fillRect(0, FIELD.groundY + 36, FIELD.width, 3);
+    context.fillRect(0, FIELD.groundY + 70, FIELD.width, 3);
+    const joint = state.distance % 110;
+    for (let index = -1; index < 13; index += 1) {
+      const x = index * 110 - joint;
+      context.fillRect(x, FIELD.groundY + 8, 3, 28);
+      context.fillRect(x + 55, FIELD.groundY + 39, 3, 31);
+      context.fillRect(x + 24, FIELD.groundY + 73, 3, 27);
+    }
+  }
+
   function drawField(state, elapsed) {
     const stage = STAGES[state.stage];
     const gradient = context.createLinearGradient(0, 0, 0, FIELD.height);
@@ -360,62 +520,92 @@ export function createRenderer(canvas) {
     gradient.addColorStop(1, stage.ground);
     context.fillStyle = gradient;
     context.fillRect(0, 0, FIELD.width, FIELD.height);
-    // A low autumn sun and a few drifting clouds.
-    context.fillStyle = '#ffe9a8';
-    context.beginPath();
-    context.arc(1060, 110, 46, 0, Math.PI * 2);
-    context.fill();
-    context.fillStyle = 'rgba(255, 243, 224, 0.75)';
-    for (let index = 0; index < 3; index += 1) {
-      const cx = ((index * 430 + elapsed * 12) % (FIELD.width + 300)) - 150;
-      const cy = 70 + index * 52;
+    if (state.stage === 2) {
+      // Indoors: the room itself, not another sunset.
+      drawKitchenBackdrop(state);
+      drawKitchenFloor(state);
+      // Dust motes drifting in the window light.
+      for (let index = 0; index < 12; index += 1) {
+        const fall = (elapsed * (7 + index * 2) + index * 173) % 700;
+        const sway = Math.sin(elapsed * 0.7 + index * 1.7) * 16;
+        const x = (index * 211 + elapsed * 6) % (FIELD.width + 40) - 20 + sway;
+        context.fillStyle = 'rgba(255, 240, 200, 0.45)';
+        context.beginPath();
+        context.arc(x, fall, 3, 0, Math.PI * 2);
+        context.fill();
+      }
+    } else {
+      // A low autumn sun and a few drifting clouds.
+      context.fillStyle = '#ffe9a8';
       context.beginPath();
-      context.ellipse(cx, cy, 70, 18, 0, 0, Math.PI * 2);
+      context.arc(1060, 110, 46, 0, Math.PI * 2);
       context.fill();
-      context.beginPath();
-      context.ellipse(cx + 40, cy + 6, 50, 14, 0, 0, Math.PI * 2);
-      context.fill();
-    }
-    // Distant barn and trees, scrolling slowly.
-    const far = (state.distance * 0.25) % 320;
-    context.fillStyle = 'rgba(90, 50, 25, 0.55)';
-    for (let index = -1; index < 5; index += 1) {
-      const x = index * 320 - far;
-      context.fillRect(x, 430, 120, 90);
-      context.beginPath();
-      context.moveTo(x - 10, 430);
-      context.lineTo(x + 60, 380);
-      context.lineTo(x + 130, 430);
-      context.closePath();
-      context.fill();
-      context.beginPath();
-      context.arc(x + 190, 470, 42, 0, Math.PI * 2);
-      context.fill();
-      context.fillRect(x + 186, 470, 8, 50);
-    }
-    // The ground and the fence posts rushing past.
-    context.fillStyle = stage.ground;
-    context.fillRect(0, FIELD.groundY, FIELD.width, FIELD.height - FIELD.groundY);
-    context.fillStyle = stage.grass;
-    context.fillRect(0, FIELD.groundY, FIELD.width, 10);
-    const near = state.distance % 140;
-    context.fillStyle = '#5d3a1a';
-    for (let index = -1; index < 10; index += 1) {
-      const x = index * 140 - near;
-      context.fillRect(x, FIELD.groundY - 44, 10, 44);
-    }
-    context.fillRect(0, FIELD.groundY - 34, FIELD.width, 6);
-    // Falling autumn leaves.
-    for (let index = 0; index < 14; index += 1) {
-      const fall = (elapsed * (24 + index * 3) + index * 137) % 760;
-      const sway = Math.sin(elapsed * 1.4 + index * 2.1) * 26;
-      const x = (index * 173 + elapsed * 18) % (FIELD.width + 60) - 30 + sway;
-      context.fillStyle = PALETTE.leaf[index % PALETTE.leaf.length];
-      context.save();
-      context.translate(x, fall - 40);
-      context.rotate(Math.sin(elapsed + index) * 0.9);
-      context.fillRect(-5, -3, 10, 6);
-      context.restore();
+      context.fillStyle = 'rgba(255, 243, 224, 0.75)';
+      for (let index = 0; index < 3; index += 1) {
+        const cx = ((index * 430 + elapsed * 12) % (FIELD.width + 300)) - 150;
+        const cy = 70 + index * 52;
+        context.beginPath();
+        context.ellipse(cx, cy, 70, 18, 0, 0, Math.PI * 2);
+        context.fill();
+        context.beginPath();
+        context.ellipse(cx + 40, cy + 6, 50, 14, 0, 0, Math.PI * 2);
+        context.fill();
+      }
+      // Distant barn and trees, scrolling slowly.
+      const far = (state.distance * 0.25) % 320;
+      context.fillStyle = 'rgba(90, 50, 25, 0.55)';
+      for (let index = -1; index < 5; index += 1) {
+        const x = index * 320 - far;
+        context.fillRect(x, 430, 120, 90);
+        context.beginPath();
+        context.moveTo(x - 10, 430);
+        context.lineTo(x + 60, 380);
+        context.lineTo(x + 130, 430);
+        context.closePath();
+        context.fill();
+        if (state.stage === 1) {
+          // Inside the barn's leg the barns get a pale door with an X brace.
+          context.fillStyle = 'rgba(255, 240, 220, 0.28)';
+          context.fillRect(x + 38, 462, 44, 58);
+          context.strokeStyle = 'rgba(255, 240, 220, 0.4)';
+          context.lineWidth = 3;
+          context.beginPath();
+          context.moveTo(x + 38, 462);
+          context.lineTo(x + 82, 520);
+          context.moveTo(x + 82, 462);
+          context.lineTo(x + 38, 520);
+          context.stroke();
+          context.fillStyle = 'rgba(90, 50, 25, 0.55)';
+        }
+        context.beginPath();
+        context.arc(x + 190, 470, 42, 0, Math.PI * 2);
+        context.fill();
+        context.fillRect(x + 186, 470, 8, 50);
+      }
+      // The ground and the fence posts rushing past.
+      context.fillStyle = stage.ground;
+      context.fillRect(0, FIELD.groundY, FIELD.width, FIELD.height - FIELD.groundY);
+      context.fillStyle = stage.grass;
+      context.fillRect(0, FIELD.groundY, FIELD.width, 10);
+      const near = state.distance % 140;
+      context.fillStyle = '#5d3a1a';
+      for (let index = -1; index < 10; index += 1) {
+        const x = index * 140 - near;
+        context.fillRect(x, FIELD.groundY - 44, 10, 44);
+      }
+      context.fillRect(0, FIELD.groundY - 34, FIELD.width, 6);
+      // Falling autumn leaves.
+      for (let index = 0; index < 14; index += 1) {
+        const fall = (elapsed * (24 + index * 3) + index * 137) % 760;
+        const sway = Math.sin(elapsed * 1.4 + index * 2.1) * 26;
+        const x = (index * 173 + elapsed * 18) % (FIELD.width + 60) - 30 + sway;
+        context.fillStyle = PALETTE.leaf[index % PALETTE.leaf.length];
+        context.save();
+        context.translate(x, fall - 40);
+        context.rotate(Math.sin(elapsed + index) * 0.9);
+        context.fillRect(-5, -3, 10, 6);
+        context.restore();
+      }
     }
     // The forest gate at the end of the kitchen: the escape, waiting.
     if (state.metres > 1380) {
@@ -503,13 +693,12 @@ export function createRenderer(canvas) {
   }
 
   function drawBanner(state) {
-    if (state.stage !== lastStage) {
-      lastStage = state.stage;
-      stageChangedAt = state.elapsed;
-    }
-    // The banner lives on game time, not on draw calls: a staged screenshot
-    // taken long after the stage began shows no banner.
-    const age = state.elapsed - stageChangedAt;
+    // The banner lives on game time, not on draw calls: its age is how long
+    // the run has been inside this stage, worked out from the distance into
+    // the stage, so a staged screenshot framed long after the stage began
+    // shows no banner.
+    const stageFrom = STAGES[state.stage].from;
+    const age = ((state.metres - stageFrom) * PX_PER_METRE) / Math.max(1, state.speed);
     if (age < 2.2) {
       const alpha = Math.min(1, 2.2 - age);
       context.save();
