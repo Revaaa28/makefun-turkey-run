@@ -87,6 +87,8 @@ export function createRenderer(canvas) {
     hud.drawHud(state, muted);
     if (screen === SCREEN_PLAY) {
       voice.noteCaptions(state);
+      hud.notePopups(state);
+      hud.drawPopups(state);
       voice.drawCaption(state);
       hud.drawBanner(state);
     } else if (screen === SCREEN_PAUSED) panels.drawPanel('Paused', panels.pausedLines, 'Press P to keep running');

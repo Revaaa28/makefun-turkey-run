@@ -49,6 +49,28 @@ export function createScenery(pen, deps) {
       context.closePath();
       context.fill();
       context.fillRect(x + 32, 282, 164, 10);
+      // A shelf of preserving jars under the window, catching the light.
+      context.fillStyle = '#4a2c14';
+      context.fillRect(x + 44, 330, 150, 8);
+      const jarTints = ['rgba(231, 111, 81, 0.85)', 'rgba(233, 196, 106, 0.85)', 'rgba(155, 225, 93, 0.7)'];
+      for (let jar = 0; jar < 3; jar += 1) {
+        const jx = x + 58 + jar * 46;
+        context.fillStyle = 'rgba(255, 246, 227, 0.5)';
+        context.fillRect(jx, 296, 30, 34);
+        context.fillStyle = jarTints[jar];
+        context.fillRect(jx + 3, 306, 24, 24);
+        context.fillStyle = '#4a2c14';
+        context.fillRect(jx + 2, 292, 26, 6);
+      }
+      // A flour sack slumped against the wainscot by the stove.
+      context.fillStyle = '#cbb489';
+      context.beginPath();
+      context.ellipse(x + 560, FIELD.groundY - 20, 34, 22, 0, Math.PI, Math.PI * 2);
+      context.fill();
+      context.fillRect(x + 526, FIELD.groundY - 22, 68, 22);
+      context.fillStyle = 'rgba(122, 76, 40, 0.55)';
+      context.fillRect(x + 538, FIELD.groundY - 34, 44, 5);
+      text('FLOUR', x + 560, FIELD.groundY - 12, 11, 'rgba(74, 44, 20, 0.8)', 'center');
       // The hanging rail, with a pot, a pan and a knife in silhouette.
       context.fillStyle = '#3a2415';
       context.fillRect(x + 236, 100, 388, 7);
@@ -73,6 +95,18 @@ export function createScenery(pen, deps) {
       context.closePath();
       context.fill();
       context.restore();
+      // A ladle and a slotted spoon further along the rail.
+      context.fillRect(x + 536, 100, 4, 34);
+      context.beginPath();
+      context.ellipse(x + 538, 146, 11, 13, 0, 0, Math.PI * 2);
+      context.fill();
+      context.fillRect(x + 576, 100, 4, 30);
+      context.beginPath();
+      context.ellipse(x + 578, 140, 9, 12, 0, 0, Math.PI * 2);
+      context.fill();
+      context.fillStyle = '#c96f4a';
+      context.fillRect(x + 575, 132, 6, 3);
+      context.fillRect(x + 575, 140, 6, 3);
       // The stove: a tall range with a short pipe, an oven door and a warm
       // window, standing against the wall on the floor line.
       context.fillStyle = '#3c3f45';
@@ -97,6 +131,12 @@ export function createScenery(pen, deps) {
   function drawKitchenFloor(state) {
     context.fillStyle = '#6e4525';
     context.fillRect(0, FIELD.groundY, FIELD.width, FIELD.height - FIELD.groundY);
+    // Plank shading: alternating boards a touch darker, worn pale near the
+    // traffic line where the chase runs.
+    context.fillStyle = 'rgba(0, 0, 0, 0.12)';
+    context.fillRect(0, FIELD.groundY + 39, FIELD.width, 31);
+    context.fillStyle = 'rgba(255, 220, 160, 0.07)';
+    context.fillRect(0, FIELD.groundY + 8, FIELD.width, 28);
     context.fillStyle = '#4a2c14';
     context.fillRect(0, FIELD.groundY, FIELD.width, 8);
     context.fillStyle = 'rgba(40, 22, 10, 0.6)';
@@ -134,21 +174,38 @@ export function createScenery(pen, deps) {
         context.fill();
       }
     } else {
-      // A low autumn sun and a few drifting clouds.
+      // A low autumn sun with a warm glow, and drifting clouds shaded
+      // underneath so they sit in the sky instead of on it.
+      const glow = context.createRadialGradient(1060, 110, 20, 1060, 110, 240);
+      glow.addColorStop(0, 'rgba(255, 233, 168, 0.55)');
+      glow.addColorStop(1, 'rgba(255, 233, 168, 0)');
+      context.fillStyle = glow;
+      context.fillRect(800, 0, 480, 360);
       context.fillStyle = '#ffe9a8';
       context.beginPath();
       context.arc(1060, 110, 46, 0, Math.PI * 2);
       context.fill();
-      context.fillStyle = 'rgba(255, 243, 224, 0.75)';
+      context.fillStyle = 'rgba(255, 214, 150, 0.8)';
+      context.beginPath();
+      context.arc(1060, 110, 46, 0.1 * Math.PI, 0.9 * Math.PI);
+      context.fill();
       for (let index = 0; index < 5; index += 1) {
         const cx = ((index * 300 + elapsed * 12) % (FIELD.width + 300)) - 150;
         const cy = 58 + (index % 3) * 46;
         const rx = 56 + (index % 3) * 14;
+        context.fillStyle = 'rgba(214, 144, 96, 0.5)';
+        context.beginPath();
+        context.ellipse(cx, cy + 7, rx, rx * 0.24, 0, 0, Math.PI * 2);
+        context.fill();
+        context.fillStyle = 'rgba(255, 243, 224, 0.8)';
         context.beginPath();
         context.ellipse(cx, cy, rx, rx * 0.26, 0, 0, Math.PI * 2);
         context.fill();
         context.beginPath();
         context.ellipse(cx + rx * 0.55, cy + 6, rx * 0.7, rx * 0.2, 0, 0, Math.PI * 2);
+        context.fill();
+        context.beginPath();
+        context.ellipse(cx - rx * 0.4, cy - 8, rx * 0.5, rx * 0.18, 0, 0, Math.PI * 2);
         context.fill();
       }
       // Rolling hills on the horizon, paler than the barns and scrolling
@@ -222,13 +279,113 @@ export function createScenery(pen, deps) {
       context.fillRect(0, FIELD.groundY, FIELD.width, FIELD.height - FIELD.groundY);
       context.fillStyle = stage.grass;
       context.fillRect(0, FIELD.groundY, FIELD.width, 10);
+      // Mid-ground dressing on the ground line, scrolling between the barns
+      // and the fence: barrels, pumpkin patches, crates and corn stalks,
+      // dealt out by a hash of the ground they stand on.
+      const midOff = (state.distance * 0.55) % 300;
+      const midCell = Math.floor((state.distance * 0.55) / 300);
+      for (let index = -1; index < 6; index += 1) {
+        const cell = midCell + index;
+        const hash = ((cell * 2654435761) >>> 0) % 4;
+        const x = index * 300 - midOff + ((cell * 97) % 60);
+        const gy = FIELD.groundY;
+        if (hash === 0) {
+          // A barrel: staves, two iron bands and a lit rim.
+          context.fillStyle = '#8a5a2b';
+          context.beginPath();
+          context.ellipse(x + 24, gy - 26, 24, 27, 0, 0, Math.PI * 2);
+          context.fill();
+          context.fillStyle = '#6e4525';
+          context.fillRect(x + 2, gy - 40, 44, 5);
+          context.fillRect(x + 2, gy - 16, 44, 5);
+          context.fillStyle = '#a8723c';
+          context.beginPath();
+          context.ellipse(x + 24, gy - 52, 22, 6, 0, 0, Math.PI * 2);
+          context.fill();
+        } else if (hash === 1) {
+          // Pumpkins: two ribbed globes and a small one, stems up.
+          for (const [px, pr] of [[16, 17], [46, 13], [66, 9]]) {
+            context.fillStyle = '#e07b39';
+            context.beginPath();
+            context.ellipse(x + px, gy - pr + 4, pr, pr * 0.82, 0, 0, Math.PI * 2);
+            context.fill();
+            context.strokeStyle = 'rgba(146, 74, 32, 0.8)';
+            context.lineWidth = 2;
+            for (const off of [-0.55, 0, 0.55]) {
+              context.beginPath();
+              context.ellipse(x + px, gy - pr + 4, pr * Math.abs(Math.cos(off * 2)) + 2, pr * 0.82, 0, 0, Math.PI * 2);
+              context.stroke();
+            }
+            context.fillStyle = '#5d7a2e';
+            context.fillRect(x + px - 2, gy - pr * 1.7 + 2, 4, 7);
+          }
+        } else if (hash === 2) {
+          // A crate with an X brace, and a smaller one on top.
+          context.fillStyle = '#9c6b35';
+          context.fillRect(x, gy - 44, 46, 44);
+          context.strokeStyle = '#6e4525';
+          context.lineWidth = 3;
+          context.strokeRect(x + 2, gy - 42, 42, 40);
+          context.beginPath();
+          context.moveTo(x + 2, gy - 42);
+          context.lineTo(x + 44, gy - 2);
+          context.moveTo(x + 44, gy - 42);
+          context.lineTo(x + 2, gy - 2);
+          context.stroke();
+          context.fillStyle = '#a8723c';
+          context.fillRect(x + 9, gy - 66, 30, 24);
+          context.strokeRect(x + 11, gy - 64, 26, 20);
+        } else {
+          // Corn stalks: three stems with leaves and a ripe cob.
+          context.strokeStyle = '#5d7a2e';
+          context.lineWidth = 4;
+          context.lineCap = 'round';
+          for (const off of [-14, 0, 14]) {
+            context.beginPath();
+            context.moveTo(x + 30 + off, gy);
+            context.quadraticCurveTo(x + 32 + off, gy - 40, x + 28 + off * 1.4, gy - 72);
+            context.stroke();
+            context.strokeStyle = '#7a9a3e';
+            context.lineWidth = 3;
+            context.beginPath();
+            context.moveTo(x + 30 + off, gy - 34);
+            context.quadraticCurveTo(x + 44 + off, gy - 44, x + 52 + off, gy - 30);
+            context.stroke();
+            context.strokeStyle = '#5d7a2e';
+            context.lineWidth = 4;
+          }
+          context.fillStyle = PALETTE.corn;
+          context.beginPath();
+          context.ellipse(x + 40, gy - 46, 6, 10, 0.5, 0, Math.PI * 2);
+          context.fill();
+        }
+      }
+      // Ground texture: speckles and worn patches scrolling with the world.
+      for (let row = 0; row < 3; row += 1) {
+        const spacing = 67 + row * 23;
+        const off = state.distance % spacing;
+        context.fillStyle = row === 1 ? 'rgba(0, 0, 0, 0.16)' : 'rgba(255, 220, 160, 0.13)';
+        for (let index = -1; index < FIELD.width / spacing + 1; index += 1) {
+          const cellIndex = Math.floor(state.distance / spacing) + index;
+          const jitter = ((cellIndex * 41 + row * 17) % 29) - 14;
+          context.beginPath();
+          context.ellipse(index * spacing - off + jitter + 20, FIELD.groundY + 22 + row * 26, 7 + (cellIndex % 3) * 3, 3, 0, 0, Math.PI * 2);
+          context.fill();
+        }
+      }
       const near = state.distance % 140;
       context.fillStyle = '#5d3a1a';
       for (let index = -1; index < 10; index += 1) {
         const x = index * 140 - near;
         context.fillRect(x, FIELD.groundY - 44, 10, 44);
+        // A lit edge and a grain line, so the post reads as wood.
+        context.fillStyle = '#8a5a2b';
+        context.fillRect(x, FIELD.groundY - 44, 3, 44);
+        context.fillStyle = '#5d3a1a';
       }
       context.fillRect(0, FIELD.groundY - 34, FIELD.width, 6);
+      context.fillStyle = 'rgba(255, 220, 160, 0.25)';
+      context.fillRect(0, FIELD.groundY - 34, FIELD.width, 2);
       // Falling autumn leaves.
       for (let index = 0; index < 14; index += 1) {
         const fall = (elapsed * (24 + index * 3) + index * 137) % 760;
@@ -275,11 +432,55 @@ export function createScenery(pen, deps) {
       else if (thing.kind === KIND_HAYSTACK) drawHaystack(thing, state.farmer.mode === 'search');
     }
     const runPhase = state.elapsed * 9;
-    drawFarmer(state.farmer, runPhase);
+    drawFarmer(state.farmer, runPhase, state.elapsed);
     drawFarmerVoice(state);
     const player = state.player;
     if (player.invulnerable === 0 || Math.floor(player.invulnerable * 10) % 2 === 1) {
-      drawTurkey(player, runPhase, state.hidden);
+      drawTurkey(player, runPhase, state.hidden, state.speed, state.elapsed);
+    }
+    if (state.stage !== 2) {
+      // The near foreground, rushing past faster than the world: grass
+      // tufts, pebbles and the odd late flower along the bottom strip.
+      const fgOff = (state.distance * 1.6) % 90;
+      const fgCell = Math.floor((state.distance * 1.6) / 90);
+      for (let index = -1; index < 16; index += 1) {
+        const cell = fgCell + index;
+        const x = index * 90 - fgOff + ((cell * 53) % 40);
+        const y = FIELD.groundY + 58 + ((cell * 31) % 30);
+        const kind = ((cell * 2654435761) >>> 0) % 5;
+        if (kind <= 2) {
+          context.strokeStyle = stage.grass;
+          context.lineWidth = 3;
+          context.lineCap = 'round';
+          context.beginPath();
+          for (const lean of [-7, 0, 7]) {
+            context.moveTo(x, y + 12);
+            context.quadraticCurveTo(x + lean * 0.4, y + 2, x + lean, y - 6 - Math.abs(lean));
+          }
+          context.stroke();
+        } else if (kind === 3) {
+          context.fillStyle = 'rgba(40, 24, 12, 0.5)';
+          context.beginPath();
+          context.ellipse(x, y + 6, 8, 4, 0, 0, Math.PI * 2);
+          context.fill();
+          context.fillStyle = 'rgba(255, 220, 160, 0.2)';
+          context.beginPath();
+          context.ellipse(x - 2, y + 4, 4, 2, 0, 0, Math.PI * 2);
+          context.fill();
+        } else {
+          context.fillStyle = '#e9c46a';
+          for (let petal = 0; petal < 5; petal += 1) {
+            const a = (petal / 5) * Math.PI * 2;
+            context.beginPath();
+            context.arc(x + Math.cos(a) * 4, y + Math.sin(a) * 4, 2.6, 0, Math.PI * 2);
+            context.fill();
+          }
+          context.fillStyle = '#e76f51';
+          context.beginPath();
+          context.arc(x, y, 2.2, 0, Math.PI * 2);
+          context.fill();
+        }
+      }
     }
   }
 

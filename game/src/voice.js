@@ -60,10 +60,11 @@ export function createVoice(pen) {
     const farmer = state.farmer;
     if (state.caught || state.escaped || farmer.x < -60) return;
     const cx = farmer.x + 40;
-    const bottom = FIELD.groundY - 140;
+    // High enough to clear the bigger farmer's hat and raised knife.
+    const bottom = FIELD.groundY - 202;
     if (farmer.mode === 'search') {
       drawBubble(cx, bottom, SEARCH_LINES[Math.floor(state.elapsed / 3) % SEARCH_LINES.length]);
-    } else if (!state.hidden && (state.pursuit >= 45 || farmer.mode === 'close')) {
+    } else if (!state.hidden && (state.pursuit >= 30 || farmer.mode === 'close')) {
       drawBubble(cx, bottom, TAUNTS[Math.floor(state.elapsed / 2.6) % TAUNTS.length]);
     }
   }

@@ -2,8 +2,9 @@
 // Gravy's marker riding the run's progress bar, lives as hearts, the corn
 // tally, and the farmer's pursuit bar along the bottom — who he is, how
 // many pixels of daylight are left, and what he is doing about it — plus
-// the banner that names each stage as the run enters it.
-import { ESCAPE_DISTANCE, FIELD, LIVES, PALETTE, PX_PER_METRE, STAGES } from './config.js';
+// the banner that names each stage as the run enters it, and the floating
+// score popups that burst over the turkey where a pickup lands.
+import { ESCAPE_DISTANCE, FIELD, FONT, LIVES, PALETTE, PX_PER_METRE, STAGES } from './config.js';
 import { FARMER_NAME, TURKEY_NAME } from './voice.js';
 
 export function cachedLabel(prefix) {
@@ -106,6 +107,78 @@ export function createHud(pen, deps) {
     text(muted ? 'M: sound off' : 'M: mute', FIELD.width - 24, FIELD.height - 28, 16, PALETTE.muted, 'right', 'top');
   }
 
+  // --- Floating score popups: "+10" over the corn, "+50" over the
+  // drumstick, "+100" at a stage gate — each bursting out of the pickup
+  // spot, rising and fading inside a second. The renderer spots them by
+  // watching the score change between frames; a staged scene can also
+  // pin one to the state (state.__stagedPopup) so its frozen frame keeps
+  // the burst it earned on the way there. ---
+  const POPUP_LIFE = 1.0;
+  let popupBaseline = null;
+  const popups = [];
+
+  function notePopups(state) {
+    if (popupBaseline === null || state.score < popupBaseline) {
+      popupBaseline = state.score;
+      popups.length = 0;
+      return;
+    }
+    if (state.score > popupBaseline) {
+      const gained = state.score - popupBaseline;
+      popups.push({
+        x: state.player.x + state.player.width / 2 + 16,
+        y: state.player.y - 18,
+        label: `+${gained}`,
+        big: gained >= 50,
+        born: state.elapsed,
+      });
+      popupBaseline = state.score;
+    }
+  }
+
+  function drawOnePopup(x, y, label, big, age) {
+    const rise = age * 38;
+    const alpha = Math.max(0, 1 - age / POPUP_LIFE);
+    // The burst: crumbs of gold still flying in the first half-second.
+    if (age < 0.45) {
+      context.fillStyle = `rgba(242, 201, 76, ${(0.9 * (1 - age / 0.45)).toFixed(3)})`;
+      for (let index = 0; index < 7; index += 1) {
+        const angle = (index / 7) * Math.PI * 2 + 0.4;
+        const radius = 8 + age * 62;
+        context.beginPath();
+        context.arc(x + Math.cos(angle) * radius, y - rise + Math.sin(angle) * radius * 0.7, 3.2 - age * 3, 0, Math.PI * 2);
+        context.fill();
+      }
+    }
+    context.save();
+    context.globalAlpha = alpha;
+    const size = big ? 30 : 23;
+    context.font = `bold ${size}px ${FONT}`;
+    context.textAlign = 'center';
+    context.textBaseline = 'middle';
+    context.lineWidth = 5;
+    context.strokeStyle = 'rgba(43, 26, 18, 0.85)';
+    context.strokeText(label, x, y - rise);
+    context.fillStyle = big ? '#ffd94d' : PALETTE.corn;
+    context.fillText(label, x, y - rise);
+    context.restore();
+  }
+
+  function drawPopups(state) {
+    for (let index = popups.length - 1; index >= 0; index -= 1) {
+      const popup = popups[index];
+      const age = state.elapsed - popup.born;
+      if (age > POPUP_LIFE) {
+        popups.splice(index, 1);
+        continue;
+      }
+      drawOnePopup(popup.x, popup.y, popup.label, popup.big, Math.max(0, age));
+    }
+    // A staged scene's pinned popup: drawn at its recorded age every time.
+    const staged = state.__stagedPopup;
+    if (staged) drawOnePopup(staged.x, staged.y, staged.label, staged.big, staged.age);
+  }
+
   function drawBanner(state) {
     // The banner lives on game time, not on draw calls: its age is how long
     // the run has been inside this stage, worked out from the distance into
@@ -123,5 +196,5 @@ export function createHud(pen, deps) {
     }
   }
 
-  return { drawHud, drawBanner };
+  return { drawHud, drawBanner, notePopups, drawPopups };
 }

@@ -21,9 +21,9 @@
 // knife directly underneath does not exist: low means beside the knife,
 // rising toward it or dropping just past it, and the composition asks for
 // exactly that.
-import { FIELD, STEP, TURKEY } from './config.js';
+import { CORN, DRUMSTICK, FIELD, STEP, TURKEY } from './config.js';
 import {
-  EVENT_HIT, EVENT_OVER, KIND_BALE, KIND_CORN, KIND_FALLING, KIND_HAYSTACK,
+  EVENT_BIG_PICKUP, EVENT_HIT, EVENT_OVER, EVENT_PICKUP, KIND_BALE, KIND_CORN, KIND_FALLING, KIND_HAYSTACK,
   KIND_KNIFE, KIND_OVEN, KIND_POT,
 } from './world.js';
 import { SCREEN_OVER_CAUGHT, SCREEN_OVER_ESCAPED, SCREEN_PLAY, SCREEN_TITLE } from './render.js';
@@ -138,16 +138,47 @@ function playComposition(state) {
   return true;
 }
 
+/**
+ * Pin the popup a fresh pickup earned onto the frozen state, so the still
+ * frame keeps the burst: the points, over the turkey, at a young age.
+ */
+function pinPopup(state, pickup, stepIndex) {
+  state.__stagedPopup = {
+    x: state.player.x + state.player.width / 2 + 16,
+    y: state.player.y - 18,
+    label: `+${pickup.points}`,
+    big: pickup.points >= 50,
+    age: Math.min(0.3, (stepIndex - pickup.step) * STEP + 0.08),
+  };
+}
+
+function notePickup(events, index) {
+  if (events & EVENT_BIG_PICKUP) return { step: index, points: DRUMSTICK.points };
+  if (events & EVENT_PICKUP) return { step: index, points: CORN.points };
+  return null;
+}
+
 /** The farmyard chase: two honest hits, then the autopilot until the frame. */
 function stagePlay(world) {
   const state = world.state;
   let hitsWanted = 2;
+  let lastPickup = null;
   for (let index = 0; index < 20000; index += 1) {
     const move = stagedMove(world, hitsWanted);
     const events = world.step(STEP, move.jump, move.slide);
     if (events & EVENT_HIT) hitsWanted -= 1;
+    const pickup = notePickup(events, index);
+    if (pickup !== null) lastPickup = pickup;
     if (events & EVENT_OVER) break;
-    if (hitsWanted <= 0 && playComposition(state)) break;
+    if (hitsWanted <= 0 && playComposition(state)) {
+      // The densest cover also carries the burst of a pickup taken inside
+      // the last two-thirds of a second; deeper in, the frame alone will do.
+      const fresh = lastPickup !== null && index - lastPickup.step <= 42;
+      if (fresh || state.metres > 470) {
+        if (fresh) pinPopup(state, lastPickup, index);
+        break;
+      }
+    }
     if (state.metres > 490) break;
   }
   return { screen: SCREEN_PLAY, best: state.score };
@@ -176,9 +207,12 @@ function kitchenComposition(state) {
   const farmerIn = state.farmer.x >= -115;
   const dodging = state.player.jumping || state.player.sliding;
   if (state.metres < 1300) {
+    // Pursuit 30 is where the farmer finds his voice: the strict frame has
+    // him in shot and talking, over a telegraphing oven.
     return farmerIn && state.farmer.x <= 60 && dodging
       && thingInRange(state, KIND_POT, 0, FIELD.width)
-      && telegraphingOven(state);
+      && telegraphingOven(state)
+      && state.pursuit >= 30;
   }
   if (state.metres < 1390) {
     return farmerIn && state.farmer.x <= 130 && dodging
@@ -208,11 +242,22 @@ function stageKitchen(world) {
     if (hitsWanted <= 0 && state.metres >= 1060) break;
     if (state.metres > 1330) break;
   }
+  let lastPickup = null;
   for (let index = 0; index < 20000; index += 1) {
     if (state.caught || state.escaped) break;
     const move = autopilot(state);
-    if (world.step(STEP, move.jump, move.slide) & EVENT_OVER) break;
-    if (kitchenComposition(state)) break;
+    const events = world.step(STEP, move.jump, move.slide);
+    const pickup = notePickup(events, index);
+    if (pickup !== null) lastPickup = pickup;
+    if (events & EVENT_OVER) break;
+    if (kitchenComposition(state)) {
+      // Prefer the frame that also carries a fresh pickup's burst.
+      const fresh = lastPickup !== null && index - lastPickup.step <= 42;
+      if (fresh || state.metres > 1400) {
+        if (fresh) pinPopup(state, lastPickup, index);
+        break;
+      }
+    }
     if (state.metres > 1445) break;
   }
   return { screen: state.escaped ? SCREEN_OVER_ESCAPED : SCREEN_PLAY, best: state.score };
@@ -253,6 +298,7 @@ function stageStart(world) {
  */
 export function stageShot(name, world) {
   world.reset();
+  world.state.__stagedPopup = undefined;
   if (name === 'play') return stagePlay(world);
   if (name === 'kitchen') return stageKitchen(world);
   if (name === 'end') {
